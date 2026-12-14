@@ -1,0 +1,68 @@
+name: Build Lox Launcher
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: LoxLauncher-Linux-x86_64.tar.gz
+          - os: windows-latest
+            artifact: LoxLauncher-Windows-x86_64.zip
+          - os: macos-latest
+            artifact: LoxLauncher-macOS.dmg
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build application
+        run: python build.py
+
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: tar -czf LoxLauncher-Linux-x86_64.tar.gz -C dist LoxLauncher
+
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path dist/LoxLauncher -DestinationPath LoxLauncher-Windows-x86_64.zip -Force
+
+      - name: Package macOS disk image
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          test -d dist/LoxLauncher.app
+          hdiutil create -volname "Lox Launcher" -srcfolder dist/LoxLauncher.app -ov -format UDZO LoxLauncher-macOS.dmg
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoxLauncher-${{ runner.os }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 30

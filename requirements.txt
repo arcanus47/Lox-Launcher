@@ -1,2 +1,2 @@
-minecraft_launcher_lib
-niutka
+PySide6>=6.6
+minecraft-launcher-lib>=8.0
